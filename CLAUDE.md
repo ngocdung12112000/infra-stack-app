@@ -1,13 +1,25 @@
 # CLAUDE.md (stackshop-infra)
 
-Phase 0: local third-party infra only (MySQL, MongoDB, Redis, Mailpit, Prometheus, Grafana). Kafka, RabbitMQ, ES, LocalStack come in later phases. `k8s/apps/identity` is the first service (Kustomize base + dev/staging/prod overlays); ArgoCD Applications are in `argocd/apps/`.
+Local third-party infra: MySQL, MongoDB, Redis, Mailpit, Prometheus, Grafana (default), plus Kafka + Kafka UI behind the `messaging` profile (Phase 2). RabbitMQ, ES, LocalStack come in later phases. `k8s/apps/identity` is the first service (Kustomize base + dev/staging/prod overlays); ArgoCD Applications are in `argocd/apps/`.
 
 ```bash
 docker compose -f local/compose.yml up -d     # creates network "stackshop"
 docker compose -f local/compose.yml config    # validate
 ```
 
-Ports: mysql 3306, mongo 27017, redis 6379, mailpit 8025 (UI) / 1025 (SMTP), prometheus 9090, grafana 3030 (admin/admin).
+Ports: mysql 3306, mongo 27017, redis 6379, mailpit 8025 (UI) / 1025 (SMTP), prometheus 9090, grafana 3030 (admin/admin), kafka 9092 and kafka-ui 8085 (profile `messaging`).
+
+Kafka (profile `messaging`, not started by the default `up -d`):
+
+```bash
+docker compose -f local/compose.yml --profile messaging up -d    # kafka + kafka-ui + kafka-init (creates topics, then exits)
+docker compose -f local/compose.yml --profile messaging run --rm kafka-init   # re-run topic creation (idempotent)
+```
+
+- containers on the `stackshop` network: `kafka:9092`
+- host tools (IDE `dotnet run`, kcat): `localhost:9092`
+- Topics are created by `local/init/kafka/create-topics.sh` (auto-create is off): `identity.user-events` (3), `catalog.product-events` (6), `catalog.product-snapshot` (6, compacted), each event topic with `.retry.1m` (same partitions) and `.dlq` (1). Replication factor 1. Add topics to that script as services arrive (docs/04 section 3.2).
+- Broker heap is capped at 512m, Kafka UI at 384m. No Prometheus scrape job yet (no kafka exporter).
 
 MongoDB runs as a single-node replica set `rs0` (needed for transactions). Connection strings:
 - containers on the `stackshop` network: `mongodb://mongo:27017/?replicaSet=rs0`
