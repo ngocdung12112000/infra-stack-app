@@ -36,3 +36,7 @@ patches:
       - op: replace
         path: /data/Auth__FrontendBaseUrl
         value: http://shop.stackshop.local
+      # Placeholder: Strimzi bootstrap Service <cluster>-kafka-bootstrap in the data namespace (k8s/data, later)
+      - op: add
+        path: /data/Kafka__BootstrapServers
+        value: stackshop-kafka-bootstrap.data.svc.cluster.local:9092

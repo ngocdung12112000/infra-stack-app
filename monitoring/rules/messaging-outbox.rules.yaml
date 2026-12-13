@@ -1,0 +1,47 @@
+# Source of truth for transactional outbox alerts (docs/04 section 6). Applied as a PrometheusRule in K8s;
+# local Prometheus reads the rendered copy in monitoring/prometheus/rules/ (python monitoring/scripts/render-local-rules.py).
+# Metrics come from the outbox relay of each service: outbox_pending_messages (gauge),
+# outbox_publish_duration_seconds (histogram), outbox_publish_failures_total (counter). Grouped by job, so
+# every service that starts emitting them is covered without a rule change.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: messaging-outbox
+  namespace: monitoring
+  labels:
+    release: kube-prometheus-stack
+spec:
+  groups:
+    - name: messaging-outbox
+      rules:
+        # max, not sum: every replica reports the pending count of the same outbox table.
+        - alert: OutboxBacklog
+          expr: max by (job) (outbox_pending_messages) > 100
+          for: 10m
+          labels: { severity: warning, team: stackshop }
+          annotations:
+            summary: "{{ $labels.job }}: {{ $value | printf \"%.0f\" }} outbox messages pending"
+            description: "More than 100 outbox messages have been waiting to be published for 10m. The relay is slower than the write rate, or it is not publishing at all."
+            runbook_url: "https://github.com/ngocdung12112000/stackshop-infra/blob/main/monitoring/runbooks/outbox.md"
+            dashboard: "stackshop-messaging"
+        # Catches a stuck relay with a small backlog: never empty during 10m and not lower than 10m ago.
+        - alert: OutboxNotDraining
+          expr: |
+            min_over_time(max by (job) (outbox_pending_messages)[10m:1m]) > 0
+            and delta(max by (job) (outbox_pending_messages)[10m:1m]) >= 0
+          for: 5m
+          labels: { severity: critical, team: stackshop }
+          annotations:
+            summary: "{{ $labels.job }}: outbox is not draining"
+            description: "The outbox has not been empty for 10m and the backlog is not shrinking. Integration events from this service are not reaching Kafka."
+            runbook_url: "https://github.com/ngocdung12112000/stackshop-infra/blob/main/monitoring/runbooks/outbox.md"
+            dashboard: "stackshop-messaging"
+        - alert: OutboxPublishFailures
+          expr: sum by (job) (rate(outbox_publish_failures_total[5m])) > 0.02
+          for: 10m
+          labels: { severity: warning, team: stackshop }
+          annotations:
+            summary: "{{ $labels.job }}: outbox publish is failing ({{ $value | printf \"%.2f\" }}/s)"
+            description: "Publishing outbox messages to Kafka has been failing at more than 0.02/s (about 6 per 5m) for 10m. Messages stay in the outbox and are retried."
+            runbook_url: "https://github.com/ngocdung12112000/stackshop-infra/blob/main/monitoring/runbooks/outbox.md"
+            dashboard: "stackshop-messaging"

@@ -5,6 +5,7 @@ kind: Kustomization
 namespace: monitoring
 resources:
   - rules/identity.rules.yaml
+  - rules/messaging-outbox.rules.yaml
 generatorOptions:
   disableNameSuffixHash: true
   labels:
@@ -15,3 +16,6 @@ configMapGenerator:
   - name: dashboard-identity-auth
     files:
       - identity-auth.json=dashboards/identity-auth.json
+  - name: dashboard-messaging
+    files:
+      - messaging.json=dashboards/messaging.json
