@@ -21,6 +21,12 @@ the gateway (X-Forwarded-For is trusted) and Prometheus (`/metrics`), see `base/
 
 `Signing__GenerateIfMissing` is `false` here; the pods fail fast without a key.
 
+## Kafka (outbox relay)
+
+`Kafka__BootstrapServers` is set in each overlay to the placeholder
+`stackshop-kafka-bootstrap.data.svc.cluster.local:9092` until the Strimzi cluster exists in `k8s/data`.
+The NetworkPolicy allows egress to the `data` namespace on 9092. Outbox alerts: `monitoring/runbooks/outbox.md`.
+
 ## Gateway env (apply when `k8s/apps/gateway` exists)
 
 ```

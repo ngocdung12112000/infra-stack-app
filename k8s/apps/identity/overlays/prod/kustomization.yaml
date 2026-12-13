@@ -25,6 +25,10 @@ patches:
       - op: replace
         path: /data/Email__FromAddress
         value: no-reply@stackshop.example
+      # Placeholder: Strimzi bootstrap Service <cluster>-kafka-bootstrap in the data namespace (k8s/data, later)
+      - op: add
+        path: /data/Kafka__BootstrapServers
+        value: stackshop-kafka-bootstrap.data.svc.cluster.local:9092
   - target: { kind: HorizontalPodAutoscaler, name: identity }
     patch: |-
       - op: replace

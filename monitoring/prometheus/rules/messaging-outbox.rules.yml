@@ -1,0 +1,41 @@
+# GENERATED from monitoring/rules/messaging-outbox.rules.yaml by monitoring/scripts/render-local-rules.py. Do not edit.
+groups:
+- name: messaging-outbox
+  rules:
+  - alert: OutboxBacklog
+    expr: max by (job) (outbox_pending_messages) > 100
+    for: 10m
+    labels:
+      severity: warning
+      team: stackshop
+    annotations:
+      summary: '{{ $labels.job }}: {{ $value | printf "%.0f" }} outbox messages pending'
+      description: More than 100 outbox messages have been waiting to be published for 10m. The relay is slower than the write rate, or it is not publishing at all.
+      runbook_url: https://github.com/ngocdung12112000/stackshop-infra/blob/main/monitoring/runbooks/outbox.md
+      dashboard: stackshop-messaging
+  - alert: OutboxNotDraining
+    expr: 'min_over_time(max by (job) (outbox_pending_messages)[10m:1m]) > 0
+
+      and delta(max by (job) (outbox_pending_messages)[10m:1m]) >= 0
+
+      '
+    for: 5m
+    labels:
+      severity: critical
+      team: stackshop
+    annotations:
+      summary: '{{ $labels.job }}: outbox is not draining'
+      description: The outbox has not been empty for 10m and the backlog is not shrinking. Integration events from this service are not reaching Kafka.
+      runbook_url: https://github.com/ngocdung12112000/stackshop-infra/blob/main/monitoring/runbooks/outbox.md
+      dashboard: stackshop-messaging
+  - alert: OutboxPublishFailures
+    expr: sum by (job) (rate(outbox_publish_failures_total[5m])) > 0.02
+    for: 10m
+    labels:
+      severity: warning
+      team: stackshop
+    annotations:
+      summary: '{{ $labels.job }}: outbox publish is failing ({{ $value | printf "%.2f" }}/s)'
+      description: Publishing outbox messages to Kafka has been failing at more than 0.02/s (about 6 per 5m) for 10m. Messages stay in the outbox and are retried.
+      runbook_url: https://github.com/ngocdung12112000/stackshop-infra/blob/main/monitoring/runbooks/outbox.md
+      dashboard: stackshop-messaging

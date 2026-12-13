@@ -1,0 +1,12 @@
+# Files consumed by Linux containers or CI runners must keep LF, also on Windows clones with
+# core.autocrlf=true. A CR breaks shell scripts ("/bin/sh^M"), and most of these paths are bind-mounted.
+*.sh                       text eol=lf
+*.py                       text eol=lf
+
+# Bind-mounted by local/compose.yml: init scripts, Grafana provisioning, Prometheus config, rules, dashboards
+local/init/**              text eol=lf
+local/grafana/**           text eol=lf
+monitoring/prometheus/**   text eol=lf
+monitoring/dashboards/**   text eol=lf
+# Rule sources, promtool tests and the render script compares generated output byte for byte
+monitoring/rules/**        text eol=lf
