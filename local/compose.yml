@@ -10,6 +10,7 @@ volumes:
   redis-data:
   grafana-data:
   kafka-data:
+  es-data:
 
 services:
   mysql:
@@ -132,3 +133,47 @@ services:
       KAFKA_CLUSTERS_0_NAME: local
       KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
       JAVA_OPTS: -Xms128m -Xmx384m
+
+  # ---- profile: search  (docker compose -f local/compose.yml --profile search up -d elasticsearch kibana) ----
+  # Single node, security OFF (local only). Containers use http://elasticsearch:9200, host tools http://localhost:9200.
+  # The search service creates its own index template and alias on startup, so there is no init script.
+  elasticsearch:
+    profiles: ["search"]
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.19.26
+    ports: ["9200:9200"]
+    environment:
+      discovery.type: single-node
+      cluster.name: stackshop-local
+      xpack.security.enabled: "false"   # LOCAL ONLY, never in a cluster
+      xpack.ml.enabled: "false"         # not used; saves memory
+      ES_JAVA_OPTS: -Xms1g -Xmx1g       # docs/07 section 1
+    mem_limit: 2g
+    volumes:
+      - es-data:/usr/share/elasticsearch/data
+    healthcheck:
+      # yellow is healthy here: a single node cannot allocate replica shards
+      test: ["CMD", "curl", "-fsS", "http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s"]
+      interval: 10s
+      timeout: 10s
+      retries: 18
+      start_period: 30s
+
+  kibana:
+    profiles: ["search"]
+    image: docker.elastic.co/kibana/kibana:8.19.26   # keep identical to elasticsearch
+    ports: ["5601:5601"]
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    environment:
+      ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+      TELEMETRY_OPTIN: "false"
+      NODE_OPTIONS: --max-old-space-size=768
+    mem_limit: 1g
+    healthcheck:
+      # /api/status answers 503 until Kibana is available
+      test: ["CMD", "curl", "-fsS", "http://localhost:5601/api/status"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+      start_period: 30s
