@@ -29,9 +29,10 @@ until "$KT" --bootstrap-server "$BOOTSTRAP" --list >/dev/null 2>&1; do
   sleep 2
 done
 
-# Phase 2 topics (identity + catalog). Add the rest with their services (see docs/04 3.2).
+# Phase 2 topics (identity + catalog + inventory). Add the rest with their services (see docs/04 3.2).
 event_topic identity.user-events    3   # key = userId
 event_topic catalog.product-events  6   # key = productId
+event_topic inventory.stock-events 6   # key = sku
 
 # Compacted snapshot for search bootstrap/rebuild (key = productId). Compaction => no time retention.
 create catalog.product-snapshot 6 \
