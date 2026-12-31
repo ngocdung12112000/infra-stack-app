@@ -1,0 +1,43 @@
+rule_files:
+  - ../../prometheus/rules/messaging-outbox.rules.yml
+evaluation_interval: 1m
+tests:
+  - name: the first dead letter of a new series is reported
+    interval: 1m
+    input_series:
+      - series: 'stackshop_messages_consumed_total{job="search",topic="inventory.stock-events",outcome="dead_letter"}'
+        values: "_ _ _ _ _ 1 1 1 1 1 1 1 1"
+    alert_rule_test:
+      - eval_time: 7m
+        alertname: ConsumerDeadLetters
+        exp_alerts:
+          - exp_labels: { severity: warning, team: stackshop, job: search, topic: inventory.stock-events }
+            exp_annotations:
+              summary: "search: messages from inventory.stock-events went to the dead letter topic"
+              description: "A consumer gave up on at least one message in the last 10m. The message is in the .dlq topic and has not been applied."
+              runbook_url: "https://github.com/ngocdung12112000/stackshop-infra/blob/main/monitoring/runbooks/dead-letters.md"
+              dashboard: "stackshop-messaging"
+  - name: an old dead letter stops alerting
+    interval: 1m
+    input_series:
+      - series: 'stackshop_messages_consumed_total{job="search",topic="inventory.stock-events",outcome="dead_letter"}'
+        values: "1x40"
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: ConsumerDeadLetters
+        exp_alerts: []
+  - name: another dead letter on an existing series is reported
+    interval: 1m
+    input_series:
+      - series: 'stackshop_messages_consumed_total{job="search",topic="inventory.stock-events",outcome="dead_letter"}'
+        values: "1x20 2x10"
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: ConsumerDeadLetters
+        exp_alerts:
+          - exp_labels: { severity: warning, team: stackshop, job: search, topic: inventory.stock-events }
+            exp_annotations:
+              summary: "search: messages from inventory.stock-events went to the dead letter topic"
+              description: "A consumer gave up on at least one message in the last 10m. The message is in the .dlq topic and has not been applied."
+              runbook_url: "https://github.com/ngocdung12112000/stackshop-infra/blob/main/monitoring/runbooks/dead-letters.md"
+              dashboard: "stackshop-messaging"

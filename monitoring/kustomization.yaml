@@ -5,6 +5,7 @@ kind: Kustomization
 namespace: monitoring
 resources:
   - rules/identity.rules.yaml
+  - rules/inventory.rules.yaml
   - rules/messaging-outbox.rules.yaml
 generatorOptions:
   disableNameSuffixHash: true
@@ -19,3 +20,6 @@ configMapGenerator:
   - name: dashboard-messaging
     files:
       - messaging.json=dashboards/messaging.json
+  - name: dashboard-inventory
+    files:
+      - inventory.json=dashboards/inventory.json

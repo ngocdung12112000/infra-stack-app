@@ -1,0 +1,56 @@
+rule_files:
+  - ../../prometheus/rules/inventory.rules.yml
+evaluation_interval: 1m
+tests:
+  - name: every instance down fires InventoryDown
+    interval: 1m
+    input_series:
+      - series: 'up{job="inventory"}'
+        values: "0x10"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: InventoryDown
+        exp_alerts:
+          - exp_labels: { severity: critical, team: stackshop, service: inventory }
+            exp_annotations:
+              summary: "No inventory instance is being scraped successfully"
+              description: "All inventory targets have been down for 2m. Stock badges are hidden, the admin inventory pages fail, and search cannot index product changes."
+              runbook_url: "https://github.com/ngocdung12112000/stackshop-infra/blob/main/monitoring/runbooks/inventory-service-health.md"
+              dashboard: "stackshop-inventory"
+  - name: one instance up stays quiet
+    interval: 1m
+    input_series:
+      - series: 'up{job="inventory",instance="a"}'
+        values: "0x10"
+      - series: 'up{job="inventory",instance="b"}'
+        values: "1x10"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: InventoryDown
+        exp_alerts: []
+  - name: mostly failing requests fire InventoryHighErrorRate
+    interval: 1m
+    input_series:
+      - series: 'http_server_request_duration_seconds_count{job="inventory",http_route="/api/v1/inventory/availability",http_response_status_code="500"}'
+        values: "0+60x20"
+      - series: 'http_server_request_duration_seconds_count{job="inventory",http_route="/api/v1/inventory/availability",http_response_status_code="200"}'
+        values: "0+60x20"
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: InventoryHighErrorRate
+        exp_alerts:
+          - exp_labels: { severity: critical, team: stackshop, service: inventory }
+            exp_annotations:
+              summary: "Inventory 5xx ratio is 50%"
+              description: "More than 5% of inventory HTTP requests failed with 5xx for 5m (with at least 0.05 req/s of traffic). Check MySQL, Redis and the inventory logs."
+              runbook_url: "https://github.com/ngocdung12112000/stackshop-infra/blob/main/monitoring/runbooks/inventory-service-health.md"
+              dashboard: "stackshop-inventory"
+  - name: healthy traffic stays quiet
+    interval: 1m
+    input_series:
+      - series: 'http_server_request_duration_seconds_count{job="inventory",http_route="/api/v1/inventory/availability",http_response_status_code="200"}'
+        values: "0+60x20"
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: InventoryHighErrorRate
+        exp_alerts: []

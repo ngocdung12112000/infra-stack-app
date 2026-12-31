@@ -39,3 +39,14 @@ groups:
       description: Publishing outbox messages to Kafka has been failing at more than 0.02/s (about 6 per 5m) for 10m. Messages stay in the outbox and are retried.
       runbook_url: https://github.com/ngocdung12112000/stackshop-infra/blob/main/monitoring/runbooks/outbox.md
       dashboard: stackshop-messaging
+  - alert: ConsumerDeadLetters
+    expr: sum by (job, topic) ((increase(stackshop_messages_consumed_total{outcome="dead_letter"}[10m]) > 0) or (stackshop_messages_consumed_total{outcome="dead_letter"} unless stackshop_messages_consumed_total{outcome="dead_letter"} offset 10m)) > 0
+    for: 0m
+    labels:
+      severity: warning
+      team: stackshop
+    annotations:
+      summary: '{{ $labels.job }}: messages from {{ $labels.topic }} went to the dead letter topic'
+      description: A consumer gave up on at least one message in the last 10m. The message is in the .dlq topic and has not been applied.
+      runbook_url: https://github.com/ngocdung12112000/stackshop-infra/blob/main/monitoring/runbooks/dead-letters.md
+      dashboard: stackshop-messaging

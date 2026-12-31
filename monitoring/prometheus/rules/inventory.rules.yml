@@ -1,0 +1,28 @@
+# GENERATED from monitoring/rules/inventory.rules.yaml by monitoring/scripts/render-local-rules.py. Do not edit.
+groups:
+- name: inventory
+  rules:
+  - alert: InventoryDown
+    expr: sum(up{job=~"inventory.*"}) == 0
+    for: 2m
+    labels:
+      severity: critical
+      team: stackshop
+      service: inventory
+    annotations:
+      summary: No inventory instance is being scraped successfully
+      description: All inventory targets have been down for 2m. Stock badges are hidden, the admin inventory pages fail, and search cannot index product changes.
+      runbook_url: https://github.com/ngocdung12112000/stackshop-infra/blob/main/monitoring/runbooks/inventory-service-health.md
+      dashboard: stackshop-inventory
+  - alert: InventoryHighErrorRate
+    expr: (sum(rate(http_server_request_duration_seconds_count{job=~"inventory.*",http_route!~"/metrics|/health/.*",http_response_status_code=~"5.."}[5m])) or vector(0)) / clamp_min(sum(rate(http_server_request_duration_seconds_count{job=~"inventory.*",http_route!~"/metrics|/health/.*"}[5m])), 0.0001) > 0.05 and sum(rate(http_server_request_duration_seconds_count{job=~"inventory.*",http_route!~"/metrics|/health/.*"}[5m])) > 0.05
+    for: 5m
+    labels:
+      severity: critical
+      team: stackshop
+      service: inventory
+    annotations:
+      summary: Inventory 5xx ratio is {{ $value | humanizePercentage }}
+      description: More than 5% of inventory HTTP requests failed with 5xx for 5m (with at least 0.05 req/s of traffic). Check MySQL, Redis and the inventory logs.
+      runbook_url: https://github.com/ngocdung12112000/stackshop-infra/blob/main/monitoring/runbooks/inventory-service-health.md
+      dashboard: stackshop-inventory
