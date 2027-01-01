@@ -1,0 +1,28 @@
+# GENERATED from monitoring/rules/cart.rules.yaml by monitoring/scripts/render-local-rules.py. Do not edit.
+groups:
+- name: cart
+  rules:
+  - alert: CartDown
+    expr: sum(up{job=~"cart.*"}) == 0
+    for: 2m
+    labels:
+      severity: critical
+      team: stackshop
+      service: cart
+    annotations:
+      summary: No cart instance is being scraped successfully
+      description: All cart targets have been down for 2m. Buyers cannot see or change their cart; carts stay safe in Redis.
+      runbook_url: https://github.com/ngocdung12112000/stackshop-infra/blob/main/monitoring/runbooks/cart-service-health.md
+      dashboard: stackshop-cart
+  - alert: CartHighErrorRate
+    expr: (sum(rate(http_server_request_duration_seconds_count{job=~"cart.*",http_route!~"/metrics|/health/.*",http_response_status_code=~"5.."}[5m])) or vector(0)) / clamp_min(sum(rate(http_server_request_duration_seconds_count{job=~"cart.*",http_route!~"/metrics|/health/.*"}[5m])), 0.0001) > 0.05 and sum(rate(http_server_request_duration_seconds_count{job=~"cart.*",http_route!~"/metrics|/health/.*"}[5m])) > 0.05
+    for: 5m
+    labels:
+      severity: critical
+      team: stackshop
+      service: cart
+    annotations:
+      summary: Cart 5xx ratio is {{ $value | humanizePercentage }}
+      description: More than 5% of cart HTTP requests failed with 5xx for 5m (with at least 0.05 req/s of traffic). Check Redis, the catalog service and the cart logs.
+      runbook_url: https://github.com/ngocdung12112000/stackshop-infra/blob/main/monitoring/runbooks/cart-service-health.md
+      dashboard: stackshop-cart

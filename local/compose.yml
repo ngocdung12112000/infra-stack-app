@@ -44,6 +44,8 @@ services:
 
   redis:
     image: redis:7-alpine
+    # Carts live only in Redis, so writes are logged to disk (append-only file, synced every second).
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec"]
     ports: ["6379:6379"]
     volumes:
       - redis-data:/data

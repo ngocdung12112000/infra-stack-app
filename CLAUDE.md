@@ -47,5 +47,5 @@ curl -X POST localhost:9090/-/reload               # reload Prometheus (lifecycl
 ```
 
 K8s checks: `kubectl kustomize k8s/apps/<svc>/overlays/<env> | kubeconform -strict -ignore-missing-schemas -`, plus `kube-linter lint`.
-Scrape targets for backend services (gateway, catalog, identity, search, inventory on :8080) are DOWN until those containers run.
+Scrape targets for backend services (gateway, catalog, identity, search, inventory, cart on :8080) are DOWN until those containers run.
 
