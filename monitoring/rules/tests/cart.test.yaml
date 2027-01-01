@@ -1,0 +1,56 @@
+rule_files:
+  - ../../prometheus/rules/cart.rules.yml
+evaluation_interval: 1m
+tests:
+  - name: every instance down fires CartDown
+    interval: 1m
+    input_series:
+      - series: 'up{job="cart"}'
+        values: "0x10"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: CartDown
+        exp_alerts:
+          - exp_labels: { severity: critical, team: stackshop, service: cart }
+            exp_annotations:
+              summary: "No cart instance is being scraped successfully"
+              description: "All cart targets have been down for 2m. Buyers cannot see or change their cart; carts stay safe in Redis."
+              runbook_url: "https://github.com/ngocdung12112000/stackshop-infra/blob/main/monitoring/runbooks/cart-service-health.md"
+              dashboard: "stackshop-cart"
+  - name: one instance up stays quiet
+    interval: 1m
+    input_series:
+      - series: 'up{job="cart",instance="a"}'
+        values: "0x10"
+      - series: 'up{job="cart",instance="b"}'
+        values: "1x10"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: CartDown
+        exp_alerts: []
+  - name: mostly failing requests fire CartHighErrorRate
+    interval: 1m
+    input_series:
+      - series: 'http_server_request_duration_seconds_count{job="cart",http_route="/api/v1/carts/current",http_response_status_code="500"}'
+        values: "0+60x20"
+      - series: 'http_server_request_duration_seconds_count{job="cart",http_route="/api/v1/carts/current",http_response_status_code="200"}'
+        values: "0+60x20"
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: CartHighErrorRate
+        exp_alerts:
+          - exp_labels: { severity: critical, team: stackshop, service: cart }
+            exp_annotations:
+              summary: "Cart 5xx ratio is 50%"
+              description: "More than 5% of cart HTTP requests failed with 5xx for 5m (with at least 0.05 req/s of traffic). Check Redis, the catalog service and the cart logs."
+              runbook_url: "https://github.com/ngocdung12112000/stackshop-infra/blob/main/monitoring/runbooks/cart-service-health.md"
+              dashboard: "stackshop-cart"
+  - name: healthy traffic stays quiet
+    interval: 1m
+    input_series:
+      - series: 'http_server_request_duration_seconds_count{job="cart",http_route="/api/v1/carts/current",http_response_status_code="200"}'
+        values: "0+60x20"
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: CartHighErrorRate
+        exp_alerts: []

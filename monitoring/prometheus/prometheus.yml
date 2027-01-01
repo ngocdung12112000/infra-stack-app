@@ -31,3 +31,7 @@ scrape_configs:
     metrics_path: /metrics
     static_configs:
       - targets: ["inventory:8080"]
+  - job_name: cart
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["cart:8080"]
